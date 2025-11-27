@@ -1,0 +1,93 @@
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+
+// LCD at address 0x27 (16x2)
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+// -------- Simulated NTP clock (South African Time UTC+2) --------
+// Set starting SAST date + time here:
+int year  = 2025;
+int month = 11;
+int day   = 27;
+int hour  = 13;      // Example: 13:00 SAST
+int minute = 0;
+int second = 0;
+
+unsigned long lastTick = 0;
+
+bool isLeap(int y) {
+  return (y % 4 == 0 && y % 100 != 0) || (y % 400 == 0);
+}
+
+int daysInMonth(int y, int m) {
+  if (m == 2) return isLeap(y) ? 29 : 28;
+  int dm[] = {31,28,31,30,31,30,31,31,30,31,30,31};
+  return dm[m - 1];
+}
+
+void incrementTime() {
+  second++;
+  if (second >= 60) {
+    second = 0;
+    minute++;
+  }
+  if (minute >= 60) {
+    minute = 0;
+    hour++;
+  }
+  if (hour >= 24) {
+    hour = 0;
+    day++;
+  }
+  if (day > daysInMonth(year, month)) {
+    day = 1;
+    month++;
+  }
+  if (month > 12) {
+    month = 1;
+    year++;
+  }
+}
+
+String two(int x) {
+  return (x < 10 ? "0" : "") + String(x);
+}
+
+void setup() {
+  Wire.setSDA(4);
+  Wire.setSCL(5);
+  Wire.begin();
+
+  lcd.init();
+  lcd.backlight();
+  lcd.clear();
+  lcd.setCursor(0,0);
+  lcd.print("Sim NTP - SAST");
+  delay(1500);
+}
+
+void loop() {
+
+  if (millis() - lastTick >= 1000) {  // 1 second
+    lastTick = millis();
+    incrementTime();
+
+    lcd.clear();
+
+    // Line 1: Date YYYY-MM-DD
+    lcd.setCursor(0,0);
+    lcd.print(year);
+    lcd.print("-");
+    lcd.print(two(month));
+    lcd.print("-");
+    lcd.print(two(day));
+
+    // Line 2: Time HH:MM:SS (SAST)
+    lcd.setCursor(0,1);
+    lcd.print(two(hour));
+    lcd.print(":");
+    lcd.print(two(minute));
+    lcd.print(":");
+    lcd.print(two(second));
+  }
+}
